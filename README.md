@@ -44,6 +44,8 @@ Diagnose with `adb logcat | grep -E "no 6dof|DOFF|3DoF|MatchedLeds"`.
   headset is put back in the same pose before launching.
 - **Tracking flag**: each controller's buttons end with `rightPosTracked 0|1` / `leftPosTracked 0|1`
   (`0` = position estimated, controller out of view; don't follow it).
+- **Rate**: one message per frame. The app requests the highest refresh rate the headset offers
+  (120 Hz on Quest 3).
 
 ### Building the APK
 
