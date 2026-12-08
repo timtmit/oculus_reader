@@ -1091,16 +1091,17 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
         }
 
         // oculus_reader
-        const OVR::Matrix4f headPoseMatrix = OVR::Matrix4f(in.HeadPose);
+        // Controller poses in the LOCAL reference space (CurrentSpace, see AppInit): gravity aligned
+        // (y up), fixed in the room once the session started, so they don't change when the headset
+        // moves. Previously relative to the headset (headPose^-1 * remotePose): the axes mapping then
+        // depended on where the headset was put, and any headset motion moved the poses.
         OVR::Matrix4f LeftRemoteTransform;
         OVR::Matrix4f RightRemoteTransform;
         if (in.LeftRemoteTracked) {
-            OVR::Matrix4f::Multiply(&LeftRemoteTransform,
-                                    headPoseMatrix.Inverted(), OVR::Matrix4f(in.LeftRemotePose));
+            LeftRemoteTransform = OVR::Matrix4f(in.LeftRemotePose);
         }
         if (in.RightRemoteTracked) {
-            OVR::Matrix4f::Multiply(&RightRemoteTransform,
-                                    headPoseMatrix.Inverted(), OVR::Matrix4f(in.RightRemotePose));
+            RightRemoteTransform = OVR::Matrix4f(in.RightRemotePose);
         }
         bool bA = buttonA.currentState == XR_TRUE;
         bool bB = buttonB.currentState == XR_TRUE;
