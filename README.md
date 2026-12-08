@@ -15,6 +15,47 @@ This is the active maintenance fork of the RAIL lab's oculus_reader. This versio
 
 Until the hardware is secured, please create issues if the software does not behave on-par with the original implementation from [rail-berkeley/oculus_reader](https://github.com/rail-berkeley/oculus_reader).
 
+## Fixed headset (placed on a table)
+
+Horizon OS degrades tracking on a still, unworn headset (pose freezes or jumps, empty `&` lines).
+Set up each headset once (tested on Quest 2):
+
+1. **Proximity sensor**: the reader keeps it "worn" at startup (`automation_disable` + `prox_close`
+   broadcasts). Use `set_restore_sleep_on_stop(false)` so the headset doesn't sleep on stop (after a
+   sleep, SLAM stays in 3DoF until the headset is moved).
+2. **Inactive headset heuristic** (stops 6DoF tracking when the headset is still), then reboot:
+   ```bash
+   adb shell device_config put oculus_shared_os_services oculus_enable_6dof_inactive_heuristic false
+   ```
+3. **Keep Meta's config sync from resetting it** (undo with `none`):
+   ```bash
+   adb shell device_config set_sync_disabled_for_tests persistent
+   ```
+4. **Boundary**: after a reboot, wear the headset once and confirm a boundary. The sideloaded app shows
+   "App name unavailable": choose *Continue*. While a system dialog is open the app sends empty lines.
+5. **Controllers** must stay in the cameras' view; avoid infrared sources facing the headset.
+
+Diagnose with `adb logcat | grep -E "no 6dof|DOFF|3DoF|MatchedLeds"`.
+
+### Data sent by the app
+
+- **Frame**: poses are in the OpenXR `LOCAL` space (gravity aligned, fixed in the room during a session).
+  Its heading comes from the headset pose at app start: a Quest -> robot calibration only holds if the
+  headset is put back in the same pose before launching.
+- **Tracking flag**: each controller's buttons end with `rightPosTracked 0|1` / `leftPosTracked 0|1`
+  (`0` = position estimated, controller out of view; don't follow it).
+
+### Building the APK
+
+Requires JDK 17 and the Android SDK (`platforms;android-32`, `build-tools;34.0.0`,
+`ndk;27.0.12077973`, `cmake;3.22.1`), plus `git` (dependencies are fetched by CMake):
+```bash
+export ANDROID_SDK_ROOT=~/Android/Sdk
+cd app && ./gradlew assembleDebug
+adb install -r build/outputs/apk/debug/OculusTeleop-debug.apk
+```
+An APK signed with another key must be uninstalled first (`adb uninstall com.rail.oculus.teleop`).
+
 -------------------
 
 # Original README from [rail-berkeley/oculus_reader](https://github.com/rail-berkeley/oculus_reader):
