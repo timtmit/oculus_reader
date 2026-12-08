@@ -7,6 +7,7 @@
 
 #include <openxr/openxr.h>
 #include "XrApp.h"
+#include <cstdio>
 #include <string>
 
 struct RemoteState {
@@ -22,7 +23,22 @@ struct RemoteState {
     // estimated: *RemoteTracked only means POSITION_VALID, still set on the arm-model fallback.
     bool leftPositionTracked = false;
     bool rightPositionTracked = false;
+    // Grip velocity in the same space and at the same time as the transforms, from the controller IMU.
+    XrSpaceVelocity leftVelocity{XR_TYPE_SPACE_VELOCITY};
+    XrSpaceVelocity rightVelocity{XR_TYPE_SPACE_VELOCITY};
 };
+
+// ",<name> vx vy vz wx wy wz" (m/s, rad/s), or nothing if the runtime has no valid velocity.
+std::string VelocityToString(const char* name, const XrSpaceVelocity& v) {
+    const XrSpaceVelocityFlags valid = XR_SPACE_VELOCITY_LINEAR_VALID_BIT | XR_SPACE_VELOCITY_ANGULAR_VALID_BIT;
+    if ((v.velocityFlags & valid) != valid) {
+        return "";
+    }
+    char buffer[160];
+    snprintf(buffer, sizeof(buffer), ",%s %.4f %.4f %.4f %.4f %.4f %.4f", name, v.linearVelocity.x,
+             v.linearVelocity.y, v.linearVelocity.z, v.angularVelocity.x, v.angularVelocity.y, v.angularVelocity.z);
+    return buffer;
+}
 
 std::string TransformationMatrixToString(const OVR::Matrix4f& transformationMatrix) {
     const size_t size = 512;
@@ -63,6 +79,7 @@ std::string remotes_to_string(const RemoteState& state_, const OVRFW::ovrApplFra
             text += "rightTrig " + std::to_string(frame_.RightRemoteIndexTrigger) + ",";
             text += "rightGrip " + std::to_string(frame_.RightRemoteGripTrigger) + ",";
             text += std::string("rightPosTracked ") + (state_.rightPositionTracked ? "1" : "0");
+            text += VelocityToString("rightVel", state_.rightVelocity);
         }
         if (frame_.RightRemoteTracked && frame_.LeftRemoteTracked) {
             text += ",";
@@ -85,6 +102,7 @@ std::string remotes_to_string(const RemoteState& state_, const OVRFW::ovrApplFra
             text += "leftTrig " + std::to_string(frame_.LeftRemoteIndexTrigger) + ",";
             text += "leftGrip " + std::to_string(frame_.LeftRemoteGripTrigger) + ",";
             text += std::string("leftPosTracked ") + (state_.leftPositionTracked ? "1" : "0");
+            text += VelocityToString("leftVel", state_.leftVelocity);
         }
         return text;
 }
