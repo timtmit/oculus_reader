@@ -22,6 +22,16 @@ public:
     using Transforms = std::unordered_map<char, Transform>;
     using Buttons = oculus_reader::Buttons;
 
+    // One headset sample. seq increments on every new sample (0 = none yet); stamp is when the headset
+    // emitted it, in host system-clock seconds (headset logcat time, mapped onto the host clock).
+    struct Sample
+    {
+        Transforms transforms;
+        Buttons buttons;
+        std::uint64_t seq{0};
+        double stamp{0.0};
+    };
+
     OculusReader(
         const std::string& ip_address,
         int port,
@@ -58,6 +68,10 @@ public:
     std::pair<Transforms, Buttons>
     get_transformations_and_buttons() const;
 
+    // Latest sample with its sequence number and stamp: a consumer polling faster than the headset
+    // (~72 Hz) can tell new samples from repeats.
+    Sample get_sample() const;
+
     std::pair<Transforms, Buttons>
     process_data(const std::string& data);
 
@@ -89,7 +103,12 @@ private:
 
     void update_state(
         const Transforms& transforms,
-        const Buttons& buttons);
+        const Buttons& buttons,
+        double stamp);
+
+    // Headset logcat time -> host clock. The offset is the smallest (receive - emit) seen: the
+    // least-delayed line. It may creep up slowly (clock drift), never jumps up on a late line.
+    double to_host_time(double headset_time, double receive_time);
 
     static bool parse_transform(
         const std::string& value,
@@ -102,6 +121,12 @@ private:
 
     Transforms last_transforms_;
     Buttons last_buttons_;
+    std::uint64_t seq_{0};
+    double stamp_{0.0};
+
+    bool clock_offset_valid_{false};
+    double clock_offset_{0.0};
+    double last_receive_time_{0.0};
 
     mutable std::mutex mutex_;
 

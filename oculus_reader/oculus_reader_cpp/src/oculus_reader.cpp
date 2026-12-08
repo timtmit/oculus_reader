@@ -733,10 +733,14 @@ bool OculusReader::parse_transform(
 
 void OculusReader::read_logcat()
 {
+    // -s <tag>: filtered on the headset, only the pose lines cross ADB (the rest of the system log would
+    // make the parser fall behind, logd then prunes the unread lines and poses are lost).
+    // -v epoch -v usec: lines start with the headset time (see to_host_time).
     const std::string command =
         "adb -s \"" +
         device_.serial +
-        "\" shell logcat -T 0";
+        "\" shell logcat -T 0 -v epoch -v usec -s " +
+        tag_;
 
     FILE* pipe =
         popen(
@@ -765,6 +769,10 @@ void OculusReader::read_logcat()
             break;
         }
 
+        const double receive_time =
+            std::chrono::duration<double>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+
         std::string line =
             trim(buffer);
 
@@ -777,24 +785,83 @@ void OculusReader::read_logcat()
         auto [transforms, buttons] =
             process_data(data);
 
+        // "-v epoch": the line starts with the headset time in seconds. Unparsable: receive time.
+        char* end = nullptr;
+        const double headset_time =
+            std::strtod(line.c_str(), &end);
+
+        const double stamp =
+            (end != line.c_str() && headset_time > 0.0)
+                ? to_host_time(headset_time, receive_time)
+                : receive_time;
+
         update_state(
             transforms,
-            buttons);
+            buttons,
+            stamp);
     }
 
     pclose(pipe);
 }
 
 
+double OculusReader::to_host_time(
+    double headset_time,
+    double receive_time)
+{
+    // Allowed upward creep of the offset, s per s of receive time (covers the clocks' drift).
+    constexpr double max_drift = 1e-4;
+    // Offset re-estimated from scratch after a long silence (headset asleep, clock resync).
+    constexpr double reset_after = 5.0;
+
+    const double candidate =
+        receive_time - headset_time;
+
+    if (!clock_offset_valid_ ||
+        receive_time - last_receive_time_ > reset_after)
+    {
+        clock_offset_ = candidate;
+        clock_offset_valid_ = true;
+    }
+    else
+    {
+        clock_offset_ = std::min(
+            candidate,
+            clock_offset_ + max_drift * (receive_time - last_receive_time_));
+    }
+
+    last_receive_time_ = receive_time;
+
+    return headset_time + clock_offset_;
+}
+
+
 void OculusReader::update_state(
     const Transforms& transforms,
-    const Buttons& buttons)
+    const Buttons& buttons,
+    double stamp)
 {
     std::lock_guard<std::mutex> lock(
         mutex_);
 
     last_transforms_ = transforms;
     last_buttons_ = buttons;
+    stamp_ = stamp;
+    ++seq_;
+}
+
+
+OculusReader::Sample OculusReader::get_sample() const
+{
+    std::lock_guard<std::mutex> lock(
+        mutex_);
+
+    return {
+        last_transforms_,
+        last_buttons_,
+        seq_,
+        stamp_
+    };
 }
 
 
