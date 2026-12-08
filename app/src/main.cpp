@@ -104,6 +104,7 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
         std::vector<const char*> extensions = XrApp::GetExtensions();
         extensions.push_back(XR_FB_HAPTIC_AMPLITUDE_ENVELOPE_EXTENSION_NAME);
         extensions.push_back(XR_FB_HAPTIC_PCM_EXTENSION_NAME);
+        extensions.push_back(XR_FB_DISPLAY_REFRESH_RATE_EXTENSION_NAME);
                 return extensions;
     }
 
@@ -785,6 +786,7 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
     virtual bool SessionInit() override {
         /// Use LocalSpace instead of Stage Space.
         CurrentSpace = LocalSpace;
+        SetMaxRefreshRate();
         /// Init session bound objects
         if (false == controllerRenderL_.Init(true)) {
             ALOG("AppInit::Init L controller renderer FAILED.");
@@ -800,6 +802,30 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
         EnumerateActions();
 
         return true;
+    }
+
+    // One pose is sent per frame: run at the highest refresh rate the headset offers
+    // (Quest 3: 120 Hz, Quest 2: 72 to 120 Hz depending on the firmware).
+    void SetMaxRefreshRate() {
+        PFN_xrEnumerateDisplayRefreshRatesFB enumerateRates = nullptr;
+        PFN_xrRequestDisplayRefreshRateFB requestRate = nullptr;
+        if (XR_FAILED(xrGetInstanceProcAddr(GetInstance(), "xrEnumerateDisplayRefreshRatesFB",
+                                            (PFN_xrVoidFunction*)(&enumerateRates))) ||
+            XR_FAILED(xrGetInstanceProcAddr(GetInstance(), "xrRequestDisplayRefreshRateFB",
+                                            (PFN_xrVoidFunction*)(&requestRate)))) {
+            ALOG("XR_FB_display_refresh_rate not available, keeping the default refresh rate");
+            return;
+        }
+        uint32_t count = 0;
+        OXR(enumerateRates(GetSession(), 0, &count, nullptr));
+        std::vector<float> rates(count);
+        OXR(enumerateRates(GetSession(), count, &count, rates.data()));
+        if (rates.empty()) {
+            return;
+        }
+        const float rate = *std::max_element(rates.begin(), rates.end());
+        OXR(requestRate(GetSession(), rate));
+        ALOG("Display refresh rate: %.0f Hz", rate);
     }
 
     virtual void SessionEnd() override {
