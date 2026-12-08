@@ -119,12 +119,14 @@ Buttons parse_buttons(
         const bool is_left =
             key == "leftJS" ||
             key == "leftGrip" ||
-            key == "leftTrig";
+            key == "leftTrig" ||
+            key == "leftVel";
 
         const bool is_right =
             key == "rightJS" ||
             key == "rightGrip" ||
-            key == "rightTrig";
+            key == "rightTrig" ||
+            key == "rightVel";
 
         if (mode == ControllerMode::LEFT && is_right)
             continue;
