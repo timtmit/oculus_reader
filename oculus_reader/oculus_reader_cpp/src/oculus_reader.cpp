@@ -147,8 +147,9 @@ void OculusReader::stop()
 
     // Best-effort: restore normal proximity-triggered sleep so the
     // headset doesn't stay awake indefinitely / drain battery after
-    // we're done reading from it.
-    restore_sleep();
+    // we're done reading from it (unless disabled, see set_restore_sleep_on_stop()).
+    if (restore_sleep_on_stop_)
+        restore_sleep();
 }
 
 

@@ -65,6 +65,11 @@ public:
     bool disable_sleep();
     bool restore_sleep();
 
+    // stop() calls restore_sleep() by default. A headset left on a table for teleoperation should
+    // not: once asleep, its position tracking (SLAM) only restarts in 6DoF after the headset moves,
+    // so the next run would get no measured controller position until someone picks it up.
+    void set_restore_sleep_on_stop(bool restore) { restore_sleep_on_stop_ = restore; }
+
     std::pair<Transforms, Buttons>
     get_transformations_and_buttons() const;
 
@@ -121,6 +126,7 @@ private:
 
     Transforms last_transforms_;
     Buttons last_buttons_;
+    bool restore_sleep_on_stop_{true};
     std::uint64_t seq_{0};
     double stamp_{0.0};
 
