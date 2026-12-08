@@ -44,6 +44,9 @@ Diagnose with `adb logcat | grep -E "no 6dof|DOFF|3DoF|MatchedLeds"`.
   headset is put back in the same pose before launching.
 - **Tracking flag**: each controller's buttons end with `rightPosTracked 0|1` / `leftPosTracked 0|1`
   (`0` = position estimated, controller out of view; don't follow it).
+- **Velocity**: `rightVel vx vy vz wx wy wz` / `leftVel ...` after the tracking flag (m/s, rad/s, same frame
+  as the poses, from the controller IMU; absent if the runtime has none). It lags the pose by ~3 frames: the
+  pose is predicted to the display time, the velocity is not.
 - **Rate**: one message per frame. The app requests the highest refresh rate the headset offers
   (120 Hz on Quest 3).
 
