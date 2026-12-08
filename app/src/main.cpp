@@ -1137,14 +1137,15 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
         // to an estimated position (controller out of the cameras' view): the TRACKED bit tells
         // a measured position from an estimated one.
         const XrTime displayTime = ToXrTime(in.PredictedDisplayTime);
-        auto positionTracked = [&](XrSpace space, bool valid) {
-            if (!valid) return false;
-            const LocVel lv = GetSpaceLocVel(space, displayTime);
-            return (lv.loc.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT) != 0;
+        const LocVel leftLocVel = GetSpaceLocVel(LeftControllerGripSpace, displayTime);
+        const LocVel rightLocVel = GetSpaceLocVel(RightControllerGripSpace, displayTime);
+        auto positionTracked = [](const LocVel& lv, bool valid) {
+            return valid && (lv.loc.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT) != 0;
         };
         RemoteState remoteState{triggerTouchL_, triggerTouchR_, bA, bB, bX, bY, LeftRemoteTransform, RightRemoteTransform,
-                                positionTracked(LeftControllerGripSpace, in.LeftRemoteTracked),
-                                positionTracked(RightControllerGripSpace, in.RightRemoteTracked)};
+                                positionTracked(leftLocVel, in.LeftRemoteTracked),
+                                positionTracked(rightLocVel, in.RightRemoteTracked),
+                                leftLocVel.vel, rightLocVel.vel};
         auto remotes_str = remotes_to_string(remoteState, in);
         __android_log_print(ANDROID_LOG_INFO, "wE9ryARX", "%s",
                             remotes_str.c_str());
