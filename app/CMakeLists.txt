@@ -11,6 +11,11 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(meta_openxr_sdk)
 
+# The debug APK must not keep the SDK's assert()s: Horizon OS relaunches the activity a few ms after
+# `am start`, and XrApp::HandleSessionStateChanges then asserts (Resumed == false on STOPPING) and aborts
+# the app at random startups. Without them the framework just ends the session and starts it again.
+add_compile_definitions(NDEBUG)
+
 # --- Define Paths based on FetchContent download ---
 set(META_SDK_SOURCE_DIR ${meta_openxr_sdk_SOURCE_DIR})
 set(META_SDK_SAMPLES_DIR ${META_SDK_SOURCE_DIR}/Samples)
