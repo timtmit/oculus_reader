@@ -18,6 +18,10 @@ struct RemoteState {
     bool buttonY = false;
     OVR::Matrix4f LeftRemoteTransform;
     OVR::Matrix4f RightRemoteTransform;
+    // Position measured by the headset cameras (XR_SPACE_LOCATION_POSITION_TRACKED_BIT), not
+    // estimated: *RemoteTracked only means POSITION_VALID, still set on the arm-model fallback.
+    bool leftPositionTracked = false;
+    bool rightPositionTracked = false;
 };
 
 std::string TransformationMatrixToString(const OVR::Matrix4f& transformationMatrix) {
@@ -29,16 +33,15 @@ std::string TransformationMatrixToString(const OVR::Matrix4f& transformationMatr
 
 std::string remotes_to_string(const RemoteState& state_, const OVRFW::ovrApplFrameIn& frame_) {
         std::string text;
-        // right hand
-        bool both_tracked = frame_.RightRemoteTracked && frame_.LeftRemoteTracked;
-        if (frame_.RightRemoteTracked) {
+        // Each transform is sent when its own controller has a valid pose.
+        if (frame_.LeftRemoteTracked) {
             text += "l:";
             text += TransformationMatrixToString(state_.LeftRemoteTransform);
         }
-        if (both_tracked) {
+        if (frame_.LeftRemoteTracked && frame_.RightRemoteTracked) {
             text += "|";
         }
-        if (frame_.LeftRemoteTracked) {
+        if (frame_.RightRemoteTracked) {
             text += "r:";
             text += TransformationMatrixToString(state_.RightRemoteTransform);
         }
@@ -58,7 +61,8 @@ std::string remotes_to_string(const RemoteState& state_, const OVRFW::ovrApplFra
             text += "rightJS " + std::to_string(frame_.RightRemoteJoystick.x) + " " +
                     std::to_string(frame_.RightRemoteJoystick.y) + ",";
             text += "rightTrig " + std::to_string(frame_.RightRemoteIndexTrigger) + ",";
-            text += "rightGrip " + std::to_string(frame_.RightRemoteGripTrigger);
+            text += "rightGrip " + std::to_string(frame_.RightRemoteGripTrigger) + ",";
+            text += std::string("rightPosTracked ") + (state_.rightPositionTracked ? "1" : "0");
         }
         if (frame_.RightRemoteTracked && frame_.LeftRemoteTracked) {
             text += ",";
@@ -79,7 +83,8 @@ std::string remotes_to_string(const RemoteState& state_, const OVRFW::ovrApplFra
             text += "leftJS " + std::to_string(frame_.LeftRemoteJoystick.x) + " " +
                     std::to_string(frame_.LeftRemoteJoystick.y) + ",";
             text += "leftTrig " + std::to_string(frame_.LeftRemoteIndexTrigger) + ",";
-            text += "leftGrip " + std::to_string(frame_.LeftRemoteGripTrigger);
+            text += "leftGrip " + std::to_string(frame_.LeftRemoteGripTrigger) + ",";
+            text += std::string("leftPosTracked ") + (state_.leftPositionTracked ? "1" : "0");
         }
         return text;
 }

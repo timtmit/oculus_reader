@@ -56,6 +56,7 @@ PFN_xrGetDeviceSampleRateFB xrGetDeviceSampleRateFB = nullptr;
 #include "Remotes.h"
 
 class OculusTeleopApp : public OVRFW::XrApp {
+    static constexpr bool kShowDebugText = false;  // in-headset debug panel, see Update()
    public:
     OculusTeleopApp() : OVRFW::XrApp() {
         BackgroundColor = OVR::Vector4f(0.60f, 0.95f, 0.4f, 1.0f);
@@ -915,172 +916,178 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
         }
 
         /// Update labels
-        {
-            XrInteractionProfileState lIpState{XR_TYPE_INTERACTION_PROFILE_STATE};
-            OXR(xrGetCurrentInteractionProfile(Session, LeftHandPath, &lIpState));
-            XrInteractionProfileState rIpState{XR_TYPE_INTERACTION_PROFILE_STATE};
-            OXR(xrGetCurrentInteractionProfile(Session, LeftHandPath, &rIpState));
+        // The debug panel can't draw text on current Horizon OS: the SDK loads its font from
+        // apk://font/res/raw/efigs.fnt, the font host being com.oculus.systemactivities, which no
+        // longer ships any font. Every glyph then logs a BitmapFont error (~20k lines/s) and logd
+        // drops part of the pose lines. Teleop doesn't use the panel: don't update nor draw it.
+        if (kShowDebugText) {
+            {
+                XrInteractionProfileState lIpState{XR_TYPE_INTERACTION_PROFILE_STATE};
+                OXR(xrGetCurrentInteractionProfile(Session, LeftHandPath, &lIpState));
+                XrInteractionProfileState rIpState{XR_TYPE_INTERACTION_PROFILE_STATE};
+                OXR(xrGetCurrentInteractionProfile(Session, LeftHandPath, &rIpState));
 
-            char lBuf[XR_MAX_PATH_LENGTH];
-            uint32_t written = 0;
-            if (lIpState.interactionProfile != XR_NULL_PATH) {
-                OXR(xrPathToString(
-                    Instance, lIpState.interactionProfile, XR_MAX_PATH_LENGTH, &written, lBuf));
-            }
-            if (written == 0) {
-                strcpy(lBuf, "<none>");
-            }
+                char lBuf[XR_MAX_PATH_LENGTH];
+                uint32_t written = 0;
+                if (lIpState.interactionProfile != XR_NULL_PATH) {
+                    OXR(xrPathToString(
+                        Instance, lIpState.interactionProfile, XR_MAX_PATH_LENGTH, &written, lBuf));
+                }
+                if (written == 0) {
+                    strcpy(lBuf, "<none>");
+                }
 
-            char rBuf[XR_MAX_PATH_LENGTH];
-            written = 0;
-            if (rIpState.interactionProfile != XR_NULL_PATH) {
-                OXR(xrPathToString(
-                    Instance, rIpState.interactionProfile, XR_MAX_PATH_LENGTH, &written, rBuf));
-            }
-            if (written == 0) {
-                strcpy(rBuf, "<none>");
-            }
+                char rBuf[XR_MAX_PATH_LENGTH];
+                written = 0;
+                if (rIpState.interactionProfile != XR_NULL_PATH) {
+                    OXR(xrPathToString(
+                        Instance, rIpState.interactionProfile, XR_MAX_PATH_LENGTH, &written, rBuf));
+                }
+                if (written == 0) {
+                    strcpy(rBuf, "<none>");
+                }
 
-            std::stringstream ss;
-            ss << "Left IP: " << lBuf << std::endl;
-            ss << "Right IP: " << rBuf;
-            ipText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerForceL_;
-            triggerForceLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerForceR_;
-            triggerForceRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << trackpadForceL_;
-            trackpadForceLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << trackpadForceR_;
-            trackpadForceRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << stylusForceL_;
-            stylusForceLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << stylusForceR_;
-            stylusForceRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerCurlL_;
-            triggerCurlLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerCurlR_;
-            triggerCurlRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << squeezeCurlL_;
-            squeezeCurlLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << squeezeCurlR_;
-            squeezeCurlRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << "PCM Haptic\n[SR: ";
-            ss << std::setprecision(1) << std::fixed;
-            ss << leftDeviceSampleRate_.sampleRate << ", ";
-            ss << rightDeviceSampleRate_.sampleRate << "]";
-            pcmHapticText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerProxL_;
-            triggerProxLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerProxR_;
-            triggerProxRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << "_FB: " << thumbFBProxL_;
-            thumbFBProxLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << "_FB: " << thumbFBProxR_;
-            thumbFBProxRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << "_META: " << thumbMetaProxL_;
-            thumbMetaProxLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << "_META: " << thumbMetaProxR_;
-            thumbMetaProxRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerValueL_;
-            triggerValueLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerValueR_;
-            triggerValueRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerTouchL_;
-            triggerTouchLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << triggerTouchR_;
-            triggerTouchRText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << squeezeValueL_;
-            squeezeValueLText_->SetText(ss.str().c_str());
-        }
-        {
-            std::stringstream ss;
-            ss << std::setprecision(4) << std::fixed;
-            ss << squeezeValueR_;
-            squeezeValueRText_->SetText(ss.str().c_str());
+                std::stringstream ss;
+                ss << "Left IP: " << lBuf << std::endl;
+                ss << "Right IP: " << rBuf;
+                ipText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerForceL_;
+                triggerForceLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerForceR_;
+                triggerForceRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << trackpadForceL_;
+                trackpadForceLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << trackpadForceR_;
+                trackpadForceRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << stylusForceL_;
+                stylusForceLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << stylusForceR_;
+                stylusForceRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerCurlL_;
+                triggerCurlLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerCurlR_;
+                triggerCurlRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << squeezeCurlL_;
+                squeezeCurlLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << squeezeCurlR_;
+                squeezeCurlRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << "PCM Haptic\n[SR: ";
+                ss << std::setprecision(1) << std::fixed;
+                ss << leftDeviceSampleRate_.sampleRate << ", ";
+                ss << rightDeviceSampleRate_.sampleRate << "]";
+                pcmHapticText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerProxL_;
+                triggerProxLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerProxR_;
+                triggerProxRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << "_FB: " << thumbFBProxL_;
+                thumbFBProxLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << "_FB: " << thumbFBProxR_;
+                thumbFBProxRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << "_META: " << thumbMetaProxL_;
+                thumbMetaProxLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << "_META: " << thumbMetaProxR_;
+                thumbMetaProxRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerValueL_;
+                triggerValueLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerValueR_;
+                triggerValueRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerTouchL_;
+                triggerTouchLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << triggerTouchR_;
+                triggerTouchRText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << squeezeValueL_;
+                squeezeValueLText_->SetText(ss.str().c_str());
+            }
+            {
+                std::stringstream ss;
+                ss << std::setprecision(4) << std::fixed;
+                ss << squeezeValueR_;
+                squeezeValueRText_->SetText(ss.str().c_str());
+            }
         }
 
         // oculus_reader
@@ -1099,7 +1106,18 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
         bool bB = buttonB.currentState == XR_TRUE;
         bool bX = buttonX.currentState == XR_TRUE;
         bool bY = buttonY.currentState == XR_TRUE;
-        RemoteState remoteState{triggerTouchL_, triggerTouchR_, bA, bB, bX, bY, LeftRemoteTransform, RightRemoteTransform};
+        // in.*RemoteTracked only means POSITION_VALID, which the runtime keeps set when it falls back
+        // to an estimated position (controller out of the cameras' view): the TRACKED bit tells
+        // a measured position from an estimated one.
+        const XrTime displayTime = ToXrTime(in.PredictedDisplayTime);
+        auto positionTracked = [&](XrSpace space, bool valid) {
+            if (!valid) return false;
+            const LocVel lv = GetSpaceLocVel(space, displayTime);
+            return (lv.loc.locationFlags & XR_SPACE_LOCATION_POSITION_TRACKED_BIT) != 0;
+        };
+        RemoteState remoteState{triggerTouchL_, triggerTouchR_, bA, bB, bX, bY, LeftRemoteTransform, RightRemoteTransform,
+                                positionTracked(LeftControllerGripSpace, in.LeftRemoteTracked),
+                                positionTracked(RightControllerGripSpace, in.RightRemoteTracked)};
         auto remotes_str = remotes_to_string(remoteState, in);
         __android_log_print(ANDROID_LOG_INFO, "wE9ryARX", "%s",
                             remotes_str.c_str());
@@ -1117,8 +1135,10 @@ Function to create PCM samples from an array of amplitudes, frequency and durati
 
     // Render eye buffers while running
     virtual void Render(const OVRFW::ovrApplFrameIn& in, OVRFW::ovrRendererOutput& out) override {
-        /// Render UI
-        ui_.Render(in, out);
+        /// Render UI (debug panel off, see Update)
+        if (kShowDebugText) {
+            ui_.Render(in, out);
+        }
         /// Render controllers
         if (in.LeftRemoteTracked) {
             controllerRenderL_.Render(out.Surfaces);
